@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dhcuro6ux30sh"]
 
-[ext_resource type="Script" path="res://scripts/game.gd" id="1_game"]
+[ext_resource type="Script" uid="uid://b7bd84blebqaj" path="res://scripts/game.gd" id="1_game"]
 
-[node name="Game" type="Control"]
+[node name="Game" type="Control" unique_id=1560924429]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -11,7 +11,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_game")
 
-[node name="MarginContainer" type="MarginContainer" parent="."]
+[node name="MarginContainer" type="MarginContainer" parent="." unique_id=1055061651]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -23,44 +23,45 @@ theme_override_constants/margin_top = 20
 theme_override_constants/margin_right = 20
 theme_override_constants/margin_bottom = 20
 
-[node name="VBox" type="VBoxContainer" parent="MarginContainer"]
+[node name="VBox" type="VBoxContainer" parent="MarginContainer" unique_id=611496705]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="TopBar" type="HBoxContainer" parent="MarginContainer/VBox"]
+[node name="TopBar" type="HBoxContainer" parent="MarginContainer/VBox" unique_id=1888451208]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="DifficultyButton" type="OptionButton" parent="MarginContainer/VBox/TopBar"]
+[node name="DifficultyButton" type="OptionButton" parent="MarginContainer/VBox/TopBar" unique_id=1793543181]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 item_count = 3
 popup/item_0/text = "Easy"
+popup/item_0/id = 0
 popup/item_1/text = "Medium"
 popup/item_1/id = 1
 popup/item_2/text = "Hard"
 popup/item_2/id = 2
 
-[node name="Spacer1" type="Control" parent="MarginContainer/VBox/TopBar"]
+[node name="Spacer1" type="Control" parent="MarginContainer/VBox/TopBar" unique_id=1235097894]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="TimerLabel" type="Label" parent="MarginContainer/VBox/TopBar"]
+[node name="TimerLabel" type="Label" parent="MarginContainer/VBox/TopBar" unique_id=1244045709]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
 theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
+theme_override_font_sizes/font_size = 22
 text = "00:00"
 horizontal_alignment = 1
 
-[node name="GridPanel" type="Panel" parent="MarginContainer/VBox"]
+[node name="GridPanel" type="Panel" parent="MarginContainer/VBox" unique_id=362783542]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 600)
 layout_mode = 2
 size_flags_vertical = 3
-custom_minimum_size = Vector2(0, 600)
 
-[node name="GridContainer" type="GridContainer" parent="MarginContainer/VBox/GridPanel"]
+[node name="GridContainer" type="GridContainer" parent="MarginContainer/VBox/GridPanel" unique_id=1959699325]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
@@ -72,30 +73,30 @@ theme_override_constants/h_separation = 0
 theme_override_constants/v_separation = 0
 columns = 9
 
-[node name="BottomBar" type="HBoxContainer" parent="MarginContainer/VBox"]
+[node name="BottomBar" type="HBoxContainer" parent="MarginContainer/VBox" unique_id=1650804451]
 layout_mode = 2
 theme_override_constants/separation = 12
 alignment = 1
 
-[node name="NewGameButton" type="Button" parent="MarginContainer/VBox/BottomBar"]
+[node name="NewGameButton" type="Button" parent="MarginContainer/VBox/BottomBar" unique_id=639713844]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "New Game"
 
-[node name="CheckButton" type="Button" parent="MarginContainer/VBox/BottomBar"]
+[node name="CheckButton" type="Button" parent="MarginContainer/VBox/BottomBar" unique_id=1718009267]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Check My Solution"
 
-[node name="RecordsButton" type="Button" parent="MarginContainer/VBox/BottomBar"]
+[node name="RecordsButton" type="Button" parent="MarginContainer/VBox/BottomBar" unique_id=1234330863]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Records"
 
-[node name="GameOverOverlay" type="ColorRect" parent="."]
+[node name="GameOverOverlay" type="ColorRect" parent="." unique_id=70194946]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
@@ -106,7 +107,7 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0, 0, 0, 0.7)
 
-[node name="VBox" type="VBoxContainer" parent="GameOverOverlay"]
+[node name="VBox" type="VBoxContainer" parent="GameOverOverlay" unique_id=38322997]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -122,49 +123,48 @@ grow_vertical = 2
 theme_override_constants/separation = 16
 alignment = 1
 
-[node name="MessageLabel" type="Label" parent="GameOverOverlay/VBox"]
+[node name="MessageLabel" type="Label" parent="GameOverOverlay/VBox" unique_id=1917058894]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 32
 theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 32
 text = "Congratulations!"
 horizontal_alignment = 1
 
-[node name="NameEntryLabel" type="Label" parent="GameOverOverlay/VBox"]
+[node name="NameEntryLabel" type="Label" parent="GameOverOverlay/VBox" unique_id=1658859072]
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
 theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
+theme_override_font_sizes/font_size = 18
 text = "Enter your initials:"
 horizontal_alignment = 1
 
-[node name="NameRow" type="HBoxContainer" parent="GameOverOverlay/VBox"]
+[node name="NameRow" type="HBoxContainer" parent="GameOverOverlay/VBox" unique_id=763171011]
 layout_mode = 2
-alignment = 1
 theme_override_constants/separation = 8
+alignment = 1
 
-[node name="NameInput" type="LineEdit" parent="GameOverOverlay/VBox/NameRow"]
+[node name="NameInput" type="LineEdit" parent="GameOverOverlay/VBox/NameRow" unique_id=121879570]
 unique_name_in_owner = true
-layout_mode = 2
 custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
 theme_override_font_sizes/font_size = 28
 text = "AAA"
 alignment = 1
 max_length = 3
-capitalize = 2
 
-[node name="SaveButton" type="Button" parent="GameOverOverlay/VBox/NameRow"]
+[node name="SaveButton" type="Button" parent="GameOverOverlay/VBox/NameRow" unique_id=464533246]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Save"
 
-[node name="NewGameButton2" type="Button" parent="GameOverOverlay/VBox"]
+[node name="NewGameButton2" type="Button" parent="GameOverOverlay/VBox" unique_id=711865986]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "New Game"
 
-[node name="ConfirmOverlay" type="ColorRect" parent="."]
+[node name="ConfirmOverlay" type="ColorRect" parent="." unique_id=1373894455]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
@@ -175,7 +175,7 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0, 0, 0, 0.7)
 
-[node name="VBox" type="VBoxContainer" parent="ConfirmOverlay"]
+[node name="VBox" type="VBoxContainer" parent="ConfirmOverlay" unique_id=2059452097]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -191,32 +191,32 @@ grow_vertical = 2
 theme_override_constants/separation = 16
 alignment = 1
 
-[node name="ConfirmLabel" type="Label" parent="ConfirmOverlay/VBox"]
+[node name="ConfirmLabel" type="Label" parent="ConfirmOverlay/VBox" unique_id=1741456380]
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
 theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 20
 text = "Start a new game?
 Your current progress and time will be lost."
 horizontal_alignment = 1
 
-[node name="ButtonRow" type="HBoxContainer" parent="ConfirmOverlay/VBox"]
+[node name="ButtonRow" type="HBoxContainer" parent="ConfirmOverlay/VBox" unique_id=1861741963]
 layout_mode = 2
 theme_override_constants/separation = 16
 alignment = 1
 
-[node name="ConfirmYes" type="Button" parent="ConfirmOverlay/VBox/ButtonRow"]
+[node name="ConfirmYes" type="Button" parent="ConfirmOverlay/VBox/ButtonRow" unique_id=567060019]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Yes, New Game"
 
-[node name="ConfirmNo" type="Button" parent="ConfirmOverlay/VBox/ButtonRow"]
+[node name="ConfirmNo" type="Button" parent="ConfirmOverlay/VBox/ButtonRow" unique_id=1165063360]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Cancel"
 
-[node name="RecordsOverlay" type="ColorRect" parent="."]
+[node name="RecordsOverlay" type="ColorRect" parent="." unique_id=2033068592]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
@@ -227,7 +227,7 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0, 0, 0, 0.7)
 
-[node name="Panel" type="Panel" parent="RecordsOverlay"]
+[node name="Panel" type="Panel" parent="RecordsOverlay" unique_id=2145923764]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -241,7 +241,7 @@ offset_bottom = 200.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="VBox" type="VBoxContainer" parent="RecordsOverlay/Panel"]
+[node name="VBox" type="VBoxContainer" parent="RecordsOverlay/Panel" unique_id=1564374755]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -254,24 +254,23 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 12
 
-[node name="RecordsTitle" type="Label" parent="RecordsOverlay/Panel/VBox"]
+[node name="RecordsTitle" type="Label" parent="RecordsOverlay/Panel/VBox" unique_id=1455460606]
 layout_mode = 2
-theme_override_font_sizes/font_size = 24
 theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 24
 text = "Records"
 horizontal_alignment = 1
 
-[node name="RecordsList" type="RichTextLabel" parent="RecordsOverlay/Panel/VBox"]
+[node name="RecordsList" type="RichTextLabel" parent="RecordsOverlay/Panel/VBox" unique_id=964621854]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_font_sizes/normal_font_size = 16
 theme_override_colors/default_color = Color(0.8, 0.8, 0.8, 1)
+theme_override_font_sizes/normal_font_size = 16
 bbcode_enabled = true
 text = "No records yet."
-scroll_active = true
 
-[node name="CloseRecords" type="Button" parent="RecordsOverlay/Panel/VBox"]
+[node name="CloseRecords" type="Button" parent="RecordsOverlay/Panel/VBox" unique_id=412866612]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
