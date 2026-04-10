@@ -1,8 +1,15 @@
 extends Node
 
-# control the difficulty of the game 
-# i.e How many empty cells to keep
-var DIFFICULTY = 5
+enum Difficulty { EASY, MEDIUM, HARD }
 
-# Suggest whether to show user hint on their selection
-var SHOW_HINTS = true
+var difficulty: Difficulty = Difficulty.EASY
+
+func get_removals() -> int:
+	match difficulty:
+		Difficulty.EASY:
+			return 30
+		Difficulty.MEDIUM:
+			return 40
+		Difficulty.HARD:
+			return 50
+	return 30
