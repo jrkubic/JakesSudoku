@@ -3,9 +3,7 @@ extends Control
 # -- Node References --
 @onready var grid_container: GridContainer = %GridContainer
 @onready var timer_label: Label = %TimerLabel
-@onready var error_label: Label = %ErrorLabel
 @onready var difficulty_button: OptionButton = %DifficultyButton
-@onready var number_pad: HBoxContainer = %NumberPad
 @onready var new_game_button: Button = %NewGameButton
 @onready var undo_button: Button = %UndoButton
 @onready var grid_panel: Panel = %GridPanel
@@ -15,14 +13,13 @@ extends Control
 
 # -- Constants --
 const GRID_SIZE = 9
-const MAX_MISTAKES = 3
+const BOX_BORDER_WIDTH = 3
+const CELL_BORDER_WIDTH = 1
 
 # -- Colors --
 const COLOR_CELL_NORMAL = Color("#4A494B")
 const COLOR_CELL_HOVER = Color("#5A595B")
 const COLOR_CELL_SELECTED = Color("#6A6A8A")
-const COLOR_CELL_CORRECT = Color("#2E7D4A")
-const COLOR_CELL_WRONG = Color("#8B2E2E")
 const COLOR_GRID_PANEL = Color("#2A292B")
 const COLOR_CELL_BORDER = Color("#555555")
 const COLOR_BOX_BORDER = Color("#888888")
@@ -30,6 +27,7 @@ const COLOR_CLUE_TEXT = Color("#FFFFFF")
 const COLOR_PLAYER_TEXT = Color("#B0C4FF")
 const COLOR_ACCENT = Color("#7A7ABA")
 const COLOR_UI_TEXT = Color("#CCCCCC")
+const COLOR_INCORRECT = Color("#8B2E2E")
 
 # -- Game State --
 var generator: SudokuGenerator
@@ -39,14 +37,12 @@ var player_grid: Array = []
 var cell_buttons: Array = []  # 2D array of Button references
 var selected_cell: Vector2i = Vector2i(-1, -1)
 var move_history: Array = []
-var mistakes: int = 0
 var elapsed_seconds: float = 0.0
 var game_active: bool = false
 
 func _ready() -> void:
 	generator = SudokuGenerator.new()
 	_style_grid_panel()
-	_create_number_pad()
 	_connect_signals()
 	new_game_button.focus_mode = Control.FOCUS_NONE
 	undo_button.focus_mode = Control.FOCUS_NONE
@@ -139,15 +135,15 @@ func _clear_selected_cell() -> void:
 	var btn = cell_buttons[row][col]
 	btn.text = ""
 	_style_cell_button(btn, false, true)
-	_add_box_margins(btn, row, col)
+	_add_box_borders(btn, row, col)
 
 func _style_grid_panel() -> void:
 	var style = StyleBoxFlat.new()
-	style.bg_color = COLOR_GRID_PANEL
+	style.bg_color = COLOR_BOX_BORDER
 	style.border_color = COLOR_BOX_BORDER
-	style.set_border_width_all(2)
+	style.set_border_width_all(BOX_BORDER_WIDTH)
 	style.set_corner_radius_all(4)
-	style.set_content_margin_all(8)
+	style.set_content_margin_all(0)
 	grid_panel.add_theme_stylebox_override("panel", style)
 
 func _connect_signals() -> void:
@@ -158,7 +154,6 @@ func _connect_signals() -> void:
 
 func new_game() -> void:
 	# Reset state
-	mistakes = 0
 	elapsed_seconds = 0.0
 	game_active = true
 	move_history.clear()
@@ -166,7 +161,6 @@ func new_game() -> void:
 	game_over_overlay.visible = false
 
 	# Update UI
-	error_label.text = "Mistakes: 0/%d" % MAX_MISTAKES
 	timer_label.text = "00:00"
 
 	# Generate puzzle
@@ -208,8 +202,8 @@ func _build_grid() -> void:
 			# Style the button
 			_style_cell_button(btn, is_clue, false)
 
-			# Add 3x3 box margin separation
-			_add_box_margins(btn, row, col)
+			# Add 3x3 box border styling
+			_add_box_borders(btn, row, col)
 
 			btn.pressed.connect(_on_cell_pressed.bind(row, col))
 			grid_container.add_child(btn)
@@ -221,27 +215,27 @@ func _style_cell_button(btn: Button, is_clue: bool, is_selected: bool) -> void:
 	var normal_style = StyleBoxFlat.new()
 	normal_style.bg_color = COLOR_CELL_SELECTED if is_selected else COLOR_CELL_NORMAL
 	normal_style.border_color = COLOR_CELL_BORDER
-	normal_style.set_border_width_all(1)
-	normal_style.set_corner_radius_all(2)
+	normal_style.set_border_width_all(CELL_BORDER_WIDTH)
+	normal_style.set_corner_radius_all(0)
 	btn.add_theme_stylebox_override("normal", normal_style)
 
 	# Hover style
 	var hover_style = StyleBoxFlat.new()
 	hover_style.bg_color = COLOR_CELL_SELECTED if is_selected else COLOR_CELL_HOVER
 	hover_style.border_color = COLOR_CELL_BORDER
-	hover_style.set_border_width_all(1)
-	hover_style.set_corner_radius_all(2)
+	hover_style.set_border_width_all(CELL_BORDER_WIDTH)
+	hover_style.set_corner_radius_all(0)
 	btn.add_theme_stylebox_override("hover", hover_style)
 
 	# Pressed style (same as hover)
 	btn.add_theme_stylebox_override("pressed", hover_style.duplicate())
 
-	# Focus style (same as selected)
+	# Focus style
 	var focus_style = StyleBoxFlat.new()
 	focus_style.bg_color = COLOR_CELL_SELECTED
 	focus_style.border_color = COLOR_ACCENT
 	focus_style.set_border_width_all(2)
-	focus_style.set_corner_radius_all(2)
+	focus_style.set_corner_radius_all(0)
 	btn.add_theme_stylebox_override("focus", focus_style)
 
 	# Text styling
@@ -251,45 +245,28 @@ func _style_cell_button(btn: Button, is_clue: bool, is_selected: bool) -> void:
 	else:
 		btn.add_theme_color_override("font_color", COLOR_PLAYER_TEXT)
 
-func _add_box_margins(btn: Button, row: int, col: int) -> void:
-	# Add extra margin after every 3rd column and row to visually separate 3x3 boxes
+func _add_box_borders(btn: Button, row: int, col: int) -> void:
+	# Thicken borders on edges that sit on 3x3 box boundaries
 	var styles = ["normal", "hover", "pressed", "focus"]
-	var right_margin = 6 if col % 3 == 2 and col != 8 else 0
-	var bottom_margin = 6 if row % 3 == 2 and row != 8 else 0
+
+	# Determine which sides of this cell are on a box boundary
+	var left_thick = (col % 3 == 0)
+	var right_thick = (col % 3 == 2)
+	var top_thick = (row % 3 == 0)
+	var bottom_thick = (row % 3 == 2)
 
 	for style_name in styles:
 		var style: StyleBoxFlat = btn.get_theme_stylebox(style_name)
 		if style:
-			style.content_margin_right += right_margin
-			style.content_margin_bottom += bottom_margin
+			style.border_color = COLOR_CELL_BORDER
+			style.border_width_left = BOX_BORDER_WIDTH if left_thick else CELL_BORDER_WIDTH
+			style.border_width_right = BOX_BORDER_WIDTH if right_thick else CELL_BORDER_WIDTH
+			style.border_width_top = BOX_BORDER_WIDTH if top_thick else CELL_BORDER_WIDTH
+			style.border_width_bottom = BOX_BORDER_WIDTH if bottom_thick else CELL_BORDER_WIDTH
 
-func _create_number_pad() -> void:
-	for i in range(1, 10):
-		var btn = Button.new()
-		btn.focus_mode = Control.FOCUS_NONE
-		btn.text = str(i)
-		btn.custom_minimum_size = Vector2(72, 56)
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.add_theme_font_size_override("font_size", 24)
-
-		var style = StyleBoxFlat.new()
-		style.bg_color = COLOR_CELL_NORMAL
-		style.border_color = COLOR_CELL_BORDER
-		style.set_border_width_all(1)
-		style.set_corner_radius_all(4)
-		btn.add_theme_stylebox_override("normal", style)
-
-		var hover = StyleBoxFlat.new()
-		hover.bg_color = COLOR_CELL_HOVER
-		hover.border_color = COLOR_CELL_BORDER
-		hover.set_border_width_all(1)
-		hover.set_corner_radius_all(4)
-		btn.add_theme_stylebox_override("hover", hover)
-		btn.add_theme_stylebox_override("pressed", hover.duplicate())
-
-		btn.add_theme_color_override("font_color", COLOR_UI_TEXT)
-		btn.pressed.connect(_on_number_pressed.bind(i))
-		number_pad.add_child(btn)
+			# Use the thicker border color on box edges
+			if left_thick or right_thick or top_thick or bottom_thick:
+				style.border_color = COLOR_BOX_BORDER
 
 func _on_cell_pressed(row: int, col: int) -> void:
 	if not game_active:
@@ -299,16 +276,13 @@ func _on_cell_pressed(row: int, col: int) -> void:
 		var prev_btn = cell_buttons[selected_cell.x][selected_cell.y]
 		var is_clue = puzzle_grid[selected_cell.x][selected_cell.y] != 0
 		_style_cell_button(prev_btn, is_clue, false)
-		_add_box_margins(prev_btn, selected_cell.x, selected_cell.y)
+		_add_box_borders(prev_btn, selected_cell.x, selected_cell.y)
 	# Select new
 	selected_cell = Vector2i(row, col)
 	var btn = cell_buttons[row][col]
 	var is_clue = puzzle_grid[row][col] != 0
 	_style_cell_button(btn, is_clue, true)
-	_add_box_margins(btn, row, col)
-
-func _on_number_pressed(number: int) -> void:
-	place_number(number)
+	_add_box_borders(btn, row, col)
 
 func _on_difficulty_changed(index: int) -> void:
 	Settings.difficulty = index as Settings.Difficulty
@@ -341,28 +315,29 @@ func place_number(number: int) -> void:
 	var btn = cell_buttons[row][col]
 	btn.text = str(number)
 
-	# Check correctness
-	if number == solution_grid[row][col]:
-		_flash_cell(btn, COLOR_CELL_CORRECT)
-		_check_win()
-	else:
-		_flash_cell(btn, COLOR_CELL_WRONG)
-		mistakes += 1
-		error_label.text = "Mistakes: %d/%d" % [mistakes, MAX_MISTAKES]
-		if mistakes >= MAX_MISTAKES:
-			_game_over()
+	# Check if all cells are filled
+	_check_completion()
 
-func _flash_cell(btn: Button, color: Color) -> void:
-	var style: StyleBoxFlat = btn.get_theme_stylebox("normal").duplicate()
-	style.bg_color = color
-	btn.add_theme_stylebox_override("normal", style)
+func _check_completion() -> void:
+	# Are all cells filled?
+	for row in range(GRID_SIZE):
+		for col in range(GRID_SIZE):
+			if player_grid[row][col] == 0:
+				return  # Not all filled yet
 
-func _check_win() -> void:
+	# All cells filled -- check if correct
 	for row in range(GRID_SIZE):
 		for col in range(GRID_SIZE):
 			if player_grid[row][col] != solution_grid[row][col]:
+				# Incorrect solution -- highlight wrong cells
+				_show_incorrect_cells()
+				game_over_message.text = "Incorrect Solution"
+				try_again_button.text = "Try Again"
+				game_over_overlay.visible = true
+				game_active = false
 				return
-	# Win!
+
+	# Correct -- win!
 	game_active = false
 	var minutes = int(elapsed_seconds) / 60
 	var seconds = int(elapsed_seconds) % 60
@@ -370,11 +345,14 @@ func _check_win() -> void:
 	try_again_button.text = "New Game"
 	game_over_overlay.visible = true
 
-func _game_over() -> void:
-	game_active = false
-	game_over_message.text = "Game Over"
-	try_again_button.text = "Try Again"
-	game_over_overlay.visible = true
+func _show_incorrect_cells() -> void:
+	for row in range(GRID_SIZE):
+		for col in range(GRID_SIZE):
+			if player_grid[row][col] != solution_grid[row][col]:
+				var btn = cell_buttons[row][col]
+				var style: StyleBoxFlat = btn.get_theme_stylebox("normal").duplicate()
+				style.bg_color = COLOR_INCORRECT
+				btn.add_theme_stylebox_override("normal", style)
 
 func undo_move() -> void:
 	if not game_active:
@@ -397,7 +375,7 @@ func undo_move() -> void:
 
 	# Reset cell styling back to normal
 	_style_cell_button(btn, false, selected_cell == Vector2i(row, col))
-	_add_box_margins(btn, row, col)
+	_add_box_borders(btn, row, col)
 
 func _style_ui_buttons() -> void:
 	for btn in [new_game_button, undo_button, try_again_button]:
