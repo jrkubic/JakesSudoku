@@ -5,10 +5,10 @@ extends Control
 @onready var timer_label: Label = %TimerLabel
 @onready var difficulty_button: OptionButton = %DifficultyButton
 @onready var new_game_button: Button = %NewGameButton
-@onready var undo_button: Button = %UndoButton
 @onready var grid_panel: Panel = %GridPanel
 @onready var game_over_overlay: ColorRect = %GameOverOverlay
 @onready var game_over_message: Label = %MessageLabel
+@onready var continue_button: Button = %ContinueButton
 @onready var try_again_button: Button = %TryAgainButton
 
 # -- Constants --
@@ -45,7 +45,6 @@ func _ready() -> void:
 	_style_grid_panel()
 	_connect_signals()
 	new_game_button.focus_mode = Control.FOCUS_NONE
-	undo_button.focus_mode = Control.FOCUS_NONE
 	difficulty_button.focus_mode = Control.FOCUS_NONE
 	difficulty_button.selected = Settings.difficulty
 	new_game()
@@ -148,9 +147,9 @@ func _style_grid_panel() -> void:
 
 func _connect_signals() -> void:
 	new_game_button.pressed.connect(new_game)
-	undo_button.pressed.connect(undo_move)
 	difficulty_button.item_selected.connect(_on_difficulty_changed)
 	try_again_button.pressed.connect(new_game)
+	continue_button.pressed.connect(_continue_editing)
 
 func new_game() -> void:
 	# Reset state
@@ -159,6 +158,7 @@ func new_game() -> void:
 	move_history.clear()
 	selected_cell = Vector2i(-1, -1)
 	game_over_overlay.visible = false
+	continue_button.visible = false
 
 	# Update UI
 	timer_label.text = "00:00"
@@ -332,7 +332,8 @@ func _check_completion() -> void:
 				# Incorrect solution -- highlight wrong cells
 				_show_incorrect_cells()
 				game_over_message.text = "Incorrect Solution"
-				try_again_button.text = "Try Again"
+				try_again_button.text = "Try Again (Reset)"
+				continue_button.visible = true
 				game_over_overlay.visible = true
 				game_active = false
 				return
@@ -343,6 +344,7 @@ func _check_completion() -> void:
 	var seconds = int(elapsed_seconds) % 60
 	game_over_message.text = "Congratulations!\nTime: %02d:%02d" % [minutes, seconds]
 	try_again_button.text = "New Game"
+	continue_button.visible = false
 	game_over_overlay.visible = true
 
 func _show_incorrect_cells() -> void:
@@ -353,6 +355,18 @@ func _show_incorrect_cells() -> void:
 				var style: StyleBoxFlat = btn.get_theme_stylebox("normal").duplicate()
 				style.bg_color = COLOR_INCORRECT
 				btn.add_theme_stylebox_override("normal", style)
+
+func _continue_editing() -> void:
+	# Dismiss overlay and let the player keep editing their current grid
+	game_over_overlay.visible = false
+	game_active = true
+	# Reset incorrect cell highlighting back to normal
+	for row in range(GRID_SIZE):
+		for col in range(GRID_SIZE):
+			if puzzle_grid[row][col] == 0:
+				var btn = cell_buttons[row][col]
+				_style_cell_button(btn, false, selected_cell == Vector2i(row, col))
+				_add_box_borders(btn, row, col)
 
 func undo_move() -> void:
 	if not game_active:
@@ -378,7 +392,7 @@ func undo_move() -> void:
 	_add_box_borders(btn, row, col)
 
 func _style_ui_buttons() -> void:
-	for btn in [new_game_button, undo_button, try_again_button]:
+	for btn in [new_game_button, try_again_button, continue_button]:
 		var style = StyleBoxFlat.new()
 		style.bg_color = COLOR_ACCENT
 		style.set_corner_radius_all(4)
