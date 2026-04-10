@@ -1,183 +1,227 @@
-extends Node2D
+extends Control
 
-@onready var grid:GridContainer = $GridContainer
+# -- Node References --
+@onready var grid_container: GridContainer = %GridContainer
+@onready var timer_label: Label = %TimerLabel
+@onready var error_label: Label = %ErrorLabel
+@onready var difficulty_button: OptionButton = %DifficultyButton
+@onready var number_pad: HBoxContainer = %NumberPad
+@onready var new_game_button: Button = %NewGameButton
+@onready var undo_button: Button = %UndoButton
+@onready var grid_panel: Panel = %GridPanel
+@onready var game_over_overlay: ColorRect = %GameOverOverlay
+@onready var game_over_message: Label = %MessageLabel
+@onready var try_again_button: Button = %TryAgainButton
 
-# Game Grid
-var game_grid = [] # Holds the buttons present in the Game Scene
-var puzzle = [] # Holds the puzzle
-var solution_grid = [] # Holds the answer to the puzzle
-var solution_count = 0 # No. of valid solution to a solution grid, used only for generating valid grid
-
-var selected_button:Vector2i = Vector2(-1, -1)
-var select_button_answer = 0
-
+# -- Constants --
 const GRID_SIZE = 9
+const MAX_MISTAKES = 3
 
-# Called when the node enters the scene tree for the first time.
-func _ready():
-	bind_selectgrid_button_actions()
-	init_game()
+# -- Colors --
+const COLOR_CELL_NORMAL = Color("#4A494B")
+const COLOR_CELL_HOVER = Color("#5A595B")
+const COLOR_CELL_SELECTED = Color("#6A6A8A")
+const COLOR_CELL_CORRECT = Color("#2E7D4A")
+const COLOR_CELL_WRONG = Color("#8B2E2E")
+const COLOR_GRID_PANEL = Color("#2A292B")
+const COLOR_CELL_BORDER = Color("#555555")
+const COLOR_BOX_BORDER = Color("#888888")
+const COLOR_CLUE_TEXT = Color("#FFFFFF")
+const COLOR_PLAYER_TEXT = Color("#B0C4FF")
+const COLOR_ACCENT = Color("#7A7ABA")
+const COLOR_UI_TEXT = Color("#CCCCCC")
 
-# Called every frame. 'delta' is the elapsed time since the previous frame.
-func _process(delta):
+# -- Game State --
+var generator: SudokuGenerator
+var solution_grid: Array = []
+var puzzle_grid: Array = []
+var player_grid: Array = []
+var cell_buttons: Array = []  # 2D array of Button references
+var selected_cell: Vector2i = Vector2i(-1, -1)
+var move_history: Array = []
+var mistakes: int = 0
+var elapsed_seconds: float = 0.0
+var game_active: bool = false
+
+func _ready() -> void:
+	generator = SudokuGenerator.new()
+	_style_grid_panel()
+	_create_number_pad()
+	_connect_signals()
+	new_game()
+
+func _style_grid_panel() -> void:
+	var style = StyleBoxFlat.new()
+	style.bg_color = COLOR_GRID_PANEL
+	style.border_color = COLOR_BOX_BORDER
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(4)
+	style.set_content_margin_all(8)
+	grid_panel.add_theme_stylebox_override("panel", style)
+
+func _connect_signals() -> void:
+	new_game_button.pressed.connect(new_game)
+	undo_button.pressed.connect(undo_move)
+	difficulty_button.item_selected.connect(_on_difficulty_changed)
+	try_again_button.pressed.connect(new_game)
+
+func new_game() -> void:
+	# Reset state
+	mistakes = 0
+	elapsed_seconds = 0.0
+	game_active = true
+	move_history.clear()
+	selected_cell = Vector2i(-1, -1)
+	game_over_overlay.visible = false
+
+	# Update UI
+	error_label.text = "Mistakes: 0/%d" % MAX_MISTAKES
+	timer_label.text = "00:00"
+
+	# Generate puzzle
+	generator.generate(Settings.get_removals())
+	solution_grid = generator.solution_grid
+	puzzle_grid = generator.puzzle_grid
+
+	# Create player grid (copy of puzzle)
+	player_grid = []
+	for row in puzzle_grid:
+		player_grid.append(row.duplicate())
+
+	# Build grid UI
+	_build_grid()
+
+func _build_grid() -> void:
+	# Clear existing children
+	for child in grid_container.get_children():
+		child.queue_free()
+
+	cell_buttons = []
+	for row in range(GRID_SIZE):
+		var button_row: Array = []
+		for col in range(GRID_SIZE):
+			var btn = Button.new()
+			btn.custom_minimum_size = Vector2(72, 64)
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+
+			var is_clue = puzzle_grid[row][col] != 0
+
+			# Set text
+			if is_clue:
+				btn.text = str(puzzle_grid[row][col])
+			else:
+				btn.text = ""
+
+			# Style the button
+			_style_cell_button(btn, is_clue, false)
+
+			# Add 3x3 box margin separation
+			_add_box_margins(btn, row, col)
+
+			btn.pressed.connect(_on_cell_pressed.bind(row, col))
+			grid_container.add_child(btn)
+			button_row.append(btn)
+		cell_buttons.append(button_row)
+
+func _style_cell_button(btn: Button, is_clue: bool, is_selected: bool) -> void:
+	# Normal style
+	var normal_style = StyleBoxFlat.new()
+	normal_style.bg_color = COLOR_CELL_SELECTED if is_selected else COLOR_CELL_NORMAL
+	normal_style.border_color = COLOR_CELL_BORDER
+	normal_style.set_border_width_all(1)
+	normal_style.set_corner_radius_all(2)
+	btn.add_theme_stylebox_override("normal", normal_style)
+
+	# Hover style
+	var hover_style = StyleBoxFlat.new()
+	hover_style.bg_color = COLOR_CELL_SELECTED if is_selected else COLOR_CELL_HOVER
+	hover_style.border_color = COLOR_CELL_BORDER
+	hover_style.set_border_width_all(1)
+	hover_style.set_corner_radius_all(2)
+	btn.add_theme_stylebox_override("hover", hover_style)
+
+	# Pressed style (same as hover)
+	btn.add_theme_stylebox_override("pressed", hover_style.duplicate())
+
+	# Focus style (same as selected)
+	var focus_style = StyleBoxFlat.new()
+	focus_style.bg_color = COLOR_CELL_SELECTED
+	focus_style.border_color = COLOR_ACCENT
+	focus_style.set_border_width_all(2)
+	focus_style.set_corner_radius_all(2)
+	btn.add_theme_stylebox_override("focus", focus_style)
+
+	# Text styling
+	btn.add_theme_font_size_override("font_size", 28)
+	if is_clue:
+		btn.add_theme_color_override("font_color", COLOR_CLUE_TEXT)
+	else:
+		btn.add_theme_color_override("font_color", COLOR_PLAYER_TEXT)
+
+func _add_box_margins(btn: Button, row: int, col: int) -> void:
+	# Add extra margin after every 3rd column and row to visually separate 3x3 boxes
+	var styles = ["normal", "hover", "pressed", "focus"]
+	var right_margin = 6 if col % 3 == 2 and col != 8 else 0
+	var bottom_margin = 6 if row % 3 == 2 and row != 8 else 0
+
+	for style_name in styles:
+		var style: StyleBoxFlat = btn.get_theme_stylebox(style_name)
+		if style:
+			style.content_margin_right += right_margin
+			style.content_margin_bottom += bottom_margin
+
+func _create_number_pad() -> void:
+	for i in range(1, 10):
+		var btn = Button.new()
+		btn.text = str(i)
+		btn.custom_minimum_size = Vector2(72, 56)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.add_theme_font_size_override("font_size", 24)
+
+		var style = StyleBoxFlat.new()
+		style.bg_color = COLOR_CELL_NORMAL
+		style.border_color = COLOR_CELL_BORDER
+		style.set_border_width_all(1)
+		style.set_corner_radius_all(4)
+		btn.add_theme_stylebox_override("normal", style)
+
+		var hover = StyleBoxFlat.new()
+		hover.bg_color = COLOR_CELL_HOVER
+		hover.border_color = COLOR_CELL_BORDER
+		hover.set_border_width_all(1)
+		hover.set_corner_radius_all(4)
+		btn.add_theme_stylebox_override("hover", hover)
+		btn.add_theme_stylebox_override("pressed", hover.duplicate())
+
+		btn.add_theme_color_override("font_color", COLOR_UI_TEXT)
+		btn.pressed.connect(_on_number_pressed.bind(i))
+		number_pad.add_child(btn)
+
+func _on_cell_pressed(row: int, col: int) -> void:
+	if not game_active:
+		return
+	# Deselect previous
+	if selected_cell != Vector2i(-1, -1):
+		var prev_btn = cell_buttons[selected_cell.x][selected_cell.y]
+		var is_clue = puzzle_grid[selected_cell.x][selected_cell.y] != 0
+		_style_cell_button(prev_btn, is_clue, false)
+	# Select new
+	selected_cell = Vector2i(row, col)
+	var btn = cell_buttons[row][col]
+	var is_clue = puzzle_grid[row][col] != 0
+	_style_cell_button(btn, is_clue, true)
+
+func _on_number_pressed(number: int) -> void:
+	place_number(number)
+
+func _on_difficulty_changed(index: int) -> void:
+	Settings.difficulty = index as Settings.Difficulty
+	new_game()
+
+# Placeholder stubs for next tasks
+func place_number(_number: int) -> void:
 	pass
 
-func init_game():
-	_create_empty_grid()
-	_fill_grid(solution_grid) # We will get the solution grid
-	_create_puzzle(Settings.DIFFICULTY)
-	
-	_populate_grid()
-	
-
-func _populate_grid():
-	game_grid = []
-	for i in range(GRID_SIZE):
-		var row = []
-		for j in range(GRID_SIZE):
-			row.append(create_button(Vector2(i, j)))
-		game_grid.append(row)
-
-func create_button(pos:Vector2i):
-	var row = pos[0]
-	var col = pos[1]
-	var ans = solution_grid[row][col]
-	
-	var button = Button.new()
-	if puzzle[row][col] != 0:
-		button.text = str(puzzle[row][col])
-	button.set("theme_override_font_sizes/font_size", 32)
-	button.custom_minimum_size = Vector2(52, 52)
-	
-	button.pressed.connect(_on_grid_button_pressed.bind(pos, ans))
-	
-	grid.add_child(button)
-	return button
-
-func _on_grid_button_pressed(pos: Vector2i, ans):
-	selected_button = pos
-	select_button_answer = ans # This variable tracks of the answer for the selected button in Scene
-
-func bind_selectgrid_button_actions():
-	for button in $SelectGrid.get_children():
-		var b = button as Button
-		b.pressed.connect(_on_selectgrid_button_pressed.bind(int(b.text)))
-
-func _on_selectgrid_button_pressed(number_pressed):
-	if selected_button != Vector2i(-1, -1):
-		var grid_selected_button = game_grid[selected_button[0]][selected_button[1]]
-		grid_selected_button.text = str(number_pressed)
-		
-		# To make it easy for beginners, we could provide hints to show whether their answer is right or wrong.
-		if Settings.SHOW_HINTS:
-			var result_match = (number_pressed == select_button_answer)
-			
-			var btn = game_grid[selected_button[0]][selected_button[1]] as Button
-			
-			var stylebox:StyleBoxFlat = btn.get_theme_stylebox("normal").duplicate(true)
-			if result_match == true:
-				stylebox.bg_color = Color.SEA_GREEN
-			else:
-				stylebox.bg_color = Color.DARK_RED
-			btn.add_theme_stylebox_override("normal", stylebox)
-	
-
-# Generating Valid Sudoku grid
-# Recursively validate a position entry and generates a solution grid
-func _fill_grid(grid_obj):
-	for i in range(GRID_SIZE):
-		for j in range(GRID_SIZE):
-			if grid_obj[i][j] == 0:
-				var numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9]
-				numbers.shuffle()
-				for num in numbers:
-					if is_valid(grid_obj, i, j, num):
-						grid_obj[i][j] = num
-						if _fill_grid(grid_obj):
-							return true
-						grid_obj[i][j] = 0
-				return false
-	return true
-			
-func _create_empty_grid():
-	# Start with an empty solution grid where all cells have 0 entry
-	solution_grid = []
-	for i in range(GRID_SIZE):
-		var row = []
-		for j in range(GRID_SIZE):
-			row.append(0)
-		solution_grid.append(row)
-
-func is_valid(grd, row, col, num):
-	# Checks whether the given entry for a number (num)
-	# in the grid's [row, col] location is a valid entry.
-	# Uses standard Sudoku rules:
-	# The numbers from 1-9 should be present in:
-	#    1. Row
-	#    2. Column
-	#    3. Subgrid (3x3)
-	return (
-		num not in grd[row] and 
-		num not in get_column(grd, col) and 
-		num not in get_subgrid(grd, row, col)
-	)
-
-func get_column(grd, col):
-	var col_list = []
-	for i in range(GRID_SIZE):
-		col_list.append(grd[i][col])
-	return col_list
-
-func get_subgrid(grd, row, col):
-	var subgrid = []
-	var start_row = (row / 3) * 3
-	var start_col = (col / 3) * 3
-	for r in range(start_row, start_row + 3):
-		for c in range(start_col, start_col + 3):
-			subgrid.append(grd[r][c])
-	return subgrid
-
-# Remove values from the solution grid 
-# Inorder to create puzzle from the given solution grid,
-# start removing some entries in the cell.
-# The difficulty control how many cells have to be removed.
-func _create_puzzle(difficulty):
-	puzzle = solution_grid.duplicate(true)
-	var removals = difficulty * 10 # Example Easy = 20, Hard = 50
-	while removals > 0:
-		var row = randi_range(0, 8)
-		var col = randi_range(0, 8)
-		if puzzle[row][col] != 0:
-			var temp = puzzle[row][col]
-			puzzle[row][col] = 0
-			# While removing the cell, we need to ensure that the
-			# solution present would still lead to a unique solution.
-			# This can be time consuming and ideally have to use some optimization trick to speed up
-			# But that's for some other time.
-			if not has_unique_solution(puzzle):
-				puzzle[row][col] = temp
-			else:
-				removals -= 1
-
-func has_unique_solution(puzzle_grid):
-	# Checks whether the given grid puzzle will lead to 1 or more solution
-	# We ignore the grids where it leads to more than 1 solution.
-	solution_count = 0
-	try_to_solve_grid(puzzle_grid)
-	return solution_count == 1
-
-func try_to_solve_grid(puzzle_grid):
-	# This takes in the grid puzzle and tries to solve it recusively
-	for row in range(GRID_SIZE):
-		for col in range(GRID_SIZE):
-			if puzzle_grid[row][col] == 0:
-				for num in range(1, 10):
-					if is_valid(puzzle_grid, row, col, num):
-						puzzle_grid[row][col] = num
-						try_to_solve_grid(puzzle_grid)
-						puzzle_grid[row][col] = 0
-				return
-	# We keep track of the solution count generated from the current puzzle
-	solution_count += 1
-	if solution_count > 1:
-		return
+func undo_move() -> void:
+	pass
