@@ -48,7 +48,12 @@ func _ready() -> void:
 	_style_grid_panel()
 	_create_number_pad()
 	_connect_signals()
+	new_game_button.focus_mode = Control.FOCUS_NONE
+	undo_button.focus_mode = Control.FOCUS_NONE
+	difficulty_button.focus_mode = Control.FOCUS_NONE
+	difficulty_button.selected = Settings.difficulty
 	new_game()
+	_style_ui_buttons()
 
 func _process(delta: float) -> void:
 	if game_active:
@@ -186,6 +191,7 @@ func _build_grid() -> void:
 		var button_row: Array = []
 		for col in range(GRID_SIZE):
 			var btn = Button.new()
+			btn.focus_mode = Control.FOCUS_NONE
 			btn.custom_minimum_size = Vector2(72, 64)
 			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -259,6 +265,7 @@ func _add_box_margins(btn: Button, row: int, col: int) -> void:
 func _create_number_pad() -> void:
 	for i in range(1, 10):
 		var btn = Button.new()
+		btn.focus_mode = Control.FOCUS_NONE
 		btn.text = str(i)
 		btn.custom_minimum_size = Vector2(72, 56)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -387,3 +394,20 @@ func undo_move() -> void:
 
 	# Reset cell styling back to normal
 	_style_cell_button(btn, false, selected_cell == Vector2i(row, col))
+
+func _style_ui_buttons() -> void:
+	for btn in [new_game_button, undo_button, try_again_button]:
+		var style = StyleBoxFlat.new()
+		style.bg_color = COLOR_ACCENT
+		style.set_corner_radius_all(4)
+		style.set_content_margin_all(8)
+		btn.add_theme_stylebox_override("normal", style)
+
+		var hover = StyleBoxFlat.new()
+		hover.bg_color = COLOR_ACCENT.lightened(0.2)
+		hover.set_corner_radius_all(4)
+		hover.set_content_margin_all(8)
+		btn.add_theme_stylebox_override("hover", hover)
+		btn.add_theme_stylebox_override("pressed", hover.duplicate())
+
+		btn.add_theme_color_override("font_color", Color.WHITE)
