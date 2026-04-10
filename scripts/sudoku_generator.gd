@@ -44,8 +44,8 @@ func _is_valid(grid: Array, row: int, col: int, num: int) -> bool:
 		if grid[i][col] == num:
 			return false
 	# Check 3x3 subgrid
-	var start_row = (row / 3) * 3
-	var start_col = (col / 3) * 3
+	var start_row = int(row / 3) * 3
+	var start_col = int(col / 3) * 3
 	for r in range(start_row, start_row + 3):
 		for c in range(start_col, start_col + 3):
 			if grid[r][c] == num:
@@ -58,7 +58,10 @@ func _create_puzzle(removals: int) -> void:
 		puzzle_grid.append(row.duplicate())
 
 	var removed = 0
-	while removed < removals:
+	var max_attempts = removals * 10
+	var attempts = 0
+	while removed < removals and attempts < max_attempts:
+		attempts += 1
 		var row = randi_range(0, 8)
 		var col = randi_range(0, 8)
 		if puzzle_grid[row][col] != 0:
@@ -71,7 +74,10 @@ func _create_puzzle(removals: int) -> void:
 
 func _has_unique_solution(grid: Array) -> bool:
 	_solution_count = 0
-	_try_solve(grid)
+	var grid_copy: Array = []
+	for row in grid:
+		grid_copy.append(row.duplicate())
+	_try_solve(grid_copy)
 	return _solution_count == 1
 
 func _try_solve(grid: Array) -> void:

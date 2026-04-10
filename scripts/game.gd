@@ -139,6 +139,7 @@ func _clear_selected_cell() -> void:
 	var btn = cell_buttons[row][col]
 	btn.text = ""
 	_style_cell_button(btn, false, true)
+	_add_box_margins(btn, row, col)
 
 func _style_grid_panel() -> void:
 	var style = StyleBoxFlat.new()
@@ -298,11 +299,13 @@ func _on_cell_pressed(row: int, col: int) -> void:
 		var prev_btn = cell_buttons[selected_cell.x][selected_cell.y]
 		var is_clue = puzzle_grid[selected_cell.x][selected_cell.y] != 0
 		_style_cell_button(prev_btn, is_clue, false)
+		_add_box_margins(prev_btn, selected_cell.x, selected_cell.y)
 	# Select new
 	selected_cell = Vector2i(row, col)
 	var btn = cell_buttons[row][col]
 	var is_clue = puzzle_grid[row][col] != 0
 	_style_cell_button(btn, is_clue, true)
+	_add_box_margins(btn, row, col)
 
 func _on_number_pressed(number: int) -> void:
 	place_number(number)
@@ -394,6 +397,7 @@ func undo_move() -> void:
 
 	# Reset cell styling back to normal
 	_style_cell_button(btn, false, selected_cell == Vector2i(row, col))
+	_add_box_margins(btn, row, col)
 
 func _style_ui_buttons() -> void:
 	for btn in [new_game_button, undo_button, try_again_button]:
