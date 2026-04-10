@@ -7,12 +7,14 @@ const RECORDS_PATH = "user://records.json"
 @onready var timer_label: Label = %TimerLabel
 @onready var difficulty_button: OptionButton = %DifficultyButton
 @onready var new_game_button: Button = %NewGameButton
+@onready var check_button: Button = %CheckButton
 @onready var records_button: Button = %RecordsButton
 @onready var grid_panel: Panel = %GridPanel
 @onready var game_over_overlay: ColorRect = %GameOverOverlay
 @onready var game_over_message: Label = %MessageLabel
-@onready var continue_button: Button = %ContinueButton
-@onready var try_again_button: Button = %TryAgainButton
+@onready var name_input: LineEdit = %NameInput
+@onready var save_button: Button = %SaveButton
+@onready var new_game_button_2: Button = %NewGameButton2
 @onready var confirm_overlay: ColorRect = %ConfirmOverlay
 @onready var confirm_yes: Button = %ConfirmYes
 @onready var confirm_no: Button = %ConfirmNo
@@ -36,28 +38,27 @@ const COLOR_CLUE_TEXT = Color("#FFFFFF")
 const COLOR_PLAYER_TEXT = Color("#B0C4FF")
 const COLOR_ACCENT = Color("#7A7ABA")
 const COLOR_UI_TEXT = Color("#CCCCCC")
-const COLOR_INCORRECT = Color("#8B2E2E")
+const COLOR_CHECK = Color("#2E7D4A")
+const COLOR_CHECK_WRONG = Color("#8B2E2E")
 
 # -- Game State --
 var generator: SudokuGenerator
 var solution_grid: Array = []
 var puzzle_grid: Array = []
 var player_grid: Array = []
-var cell_buttons: Array = []  # 2D array of Button references
+var cell_buttons: Array = []
 var selected_cell: Vector2i = Vector2i(-1, -1)
 var move_history: Array = []
 var elapsed_seconds: float = 0.0
 var game_active: bool = false
 var records: Array = []
+var pending_record_time: float = 0.0
 
 func _ready() -> void:
 	generator = SudokuGenerator.new()
 	_load_records()
 	_style_grid_panel()
 	_connect_signals()
-	new_game_button.focus_mode = Control.FOCUS_NONE
-	records_button.focus_mode = Control.FOCUS_NONE
-	difficulty_button.focus_mode = Control.FOCUS_NONE
 	difficulty_button.selected = Settings.difficulty
 	new_game()
 	_style_ui_buttons()
@@ -76,29 +77,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
 		var key_event = event as InputEventKey
 
-		# Number keys 1-9
 		if key_event.keycode >= KEY_1 and key_event.keycode <= KEY_9:
-			var number = key_event.keycode - KEY_0
-			place_number(number)
+			place_number(key_event.keycode - KEY_0)
 			get_viewport().set_input_as_handled()
-
-		# Numpad 1-9
 		elif key_event.keycode >= KEY_KP_1 and key_event.keycode <= KEY_KP_9:
-			var number = key_event.keycode - KEY_KP_0
-			place_number(number)
+			place_number(key_event.keycode - KEY_KP_0)
 			get_viewport().set_input_as_handled()
-
-		# Backspace/Delete — clear cell
 		elif key_event.keycode == KEY_BACKSPACE or key_event.keycode == KEY_DELETE:
 			_clear_selected_cell()
 			get_viewport().set_input_as_handled()
-
-		# Ctrl+Z — undo
 		elif key_event.keycode == KEY_Z and key_event.ctrl_pressed:
 			undo_move()
 			get_viewport().set_input_as_handled()
-
-		# Arrow keys — navigate
 		elif key_event.keycode == KEY_UP:
 			_move_selection(Vector2i(-1, 0))
 			get_viewport().set_input_as_handled()
@@ -118,10 +108,8 @@ func _move_selection(direction: Vector2i) -> void:
 		new_pos = Vector2i(0, 0)
 	else:
 		new_pos = selected_cell + direction
-
 	new_pos.x = clampi(new_pos.x, 0, GRID_SIZE - 1)
 	new_pos.y = clampi(new_pos.y, 0, GRID_SIZE - 1)
-
 	_on_cell_pressed(new_pos.x, new_pos.y)
 
 func _clear_selected_cell() -> void:
@@ -130,17 +118,14 @@ func _clear_selected_cell() -> void:
 	var row = selected_cell.x
 	var col = selected_cell.y
 	if puzzle_grid[row][col] != 0:
-		return  # Can't clear a given clue
+		return
 	if player_grid[row][col] == 0:
-		return  # Already empty
+		return
 
 	move_history.append({
-		"row": row,
-		"col": col,
-		"old_value": player_grid[row][col],
-		"new_value": 0
+		"row": row, "col": col,
+		"old_value": player_grid[row][col], "new_value": 0
 	})
-
 	player_grid[row][col] = 0
 	var btn = cell_buttons[row][col]
 	btn.text = ""
@@ -158,20 +143,19 @@ func _style_grid_panel() -> void:
 
 func _connect_signals() -> void:
 	new_game_button.pressed.connect(_request_new_game)
+	check_button.pressed.connect(_on_check_pressed)
 	difficulty_button.item_selected.connect(_on_difficulty_changed)
-	try_again_button.pressed.connect(new_game)
-	continue_button.pressed.connect(_continue_editing)
 	confirm_yes.pressed.connect(_confirm_new_game)
 	confirm_no.pressed.connect(_cancel_new_game)
 	records_button.pressed.connect(_show_records)
 	close_records.pressed.connect(_hide_records)
+	save_button.pressed.connect(_on_save_record)
+	new_game_button_2.pressed.connect(new_game)
 
 func _request_new_game() -> void:
-	# If the game hasn't started yet (no moves), just start a new one
 	if move_history.is_empty():
 		new_game()
 		return
-	# Otherwise ask for confirmation
 	confirm_overlay.visible = true
 
 func _confirm_new_game() -> void:
@@ -188,9 +172,10 @@ func new_game() -> void:
 	selected_cell = Vector2i(-1, -1)
 	game_over_overlay.visible = false
 	confirm_overlay.visible = false
-	continue_button.visible = false
+	pending_record_time = 0.0
 
 	timer_label.text = "00:00"
+	_reset_check_button()
 
 	generator.generate(Settings.get_removals())
 	solution_grid = generator.solution_grid
@@ -217,11 +202,7 @@ func _build_grid() -> void:
 			btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
 
 			var is_clue = puzzle_grid[row][col] != 0
-
-			if is_clue:
-				btn.text = str(puzzle_grid[row][col])
-			else:
-				btn.text = ""
+			btn.text = str(puzzle_grid[row][col]) if is_clue else ""
 
 			_style_cell_button(btn, is_clue, false)
 			_add_box_borders(btn, row, col)
@@ -255,10 +236,7 @@ func _style_cell_button(btn: Button, is_clue: bool, is_selected: bool) -> void:
 	btn.add_theme_stylebox_override("focus", focus_style)
 
 	btn.add_theme_font_size_override("font_size", 28)
-	if is_clue:
-		btn.add_theme_color_override("font_color", COLOR_CLUE_TEXT)
-	else:
-		btn.add_theme_color_override("font_color", COLOR_PLAYER_TEXT)
+	btn.add_theme_color_override("font_color", COLOR_CLUE_TEXT if is_clue else COLOR_PLAYER_TEXT)
 
 func _add_box_borders(btn: Button, row: int, col: int) -> void:
 	var styles = ["normal", "hover", "pressed", "focus"]
@@ -301,10 +279,8 @@ func place_number(number: int) -> void:
 		return
 	if selected_cell == Vector2i(-1, -1):
 		return
-
 	var row = selected_cell.x
 	var col = selected_cell.y
-
 	if puzzle_grid[row][col] != 0:
 		return
 
@@ -312,63 +288,81 @@ func place_number(number: int) -> void:
 	player_grid[row][col] = number
 
 	move_history.append({
-		"row": row,
-		"col": col,
-		"old_value": old_value,
-		"new_value": number
+		"row": row, "col": col,
+		"old_value": old_value, "new_value": number
 	})
 
-	var btn = cell_buttons[row][col]
-	btn.text = str(number)
+	cell_buttons[row][col].text = str(number)
 
-	_check_completion()
+	# Reset check button if it was showing "Incorrect"
+	_reset_check_button()
 
-func _check_completion() -> void:
+# -- Check Solution --
+
+func _on_check_pressed() -> void:
+	if not game_active:
+		return
+
+	# Must have all cells filled
 	for row in range(GRID_SIZE):
 		for col in range(GRID_SIZE):
 			if player_grid[row][col] == 0:
+				check_button.text = "Fill all cells first!"
 				return
 
-	# All filled -- check correctness
+	# Check correctness
 	for row in range(GRID_SIZE):
 		for col in range(GRID_SIZE):
 			if player_grid[row][col] != solution_grid[row][col]:
-				_show_incorrect_cells()
-				game_over_message.text = "Incorrect Solution"
-				try_again_button.text = "Try Again (Reset)"
-				continue_button.visible = true
-				game_over_overlay.visible = true
-				game_active = false
+				# Wrong -- flash the button red
+				check_button.text = "Incorrect!"
+				_style_check_button(COLOR_CHECK_WRONG)
 				return
 
 	# Correct -- win!
 	game_active = false
+	pending_record_time = elapsed_seconds
 	var minutes = int(elapsed_seconds) / 60
 	var seconds = int(elapsed_seconds) % 60
 	game_over_message.text = "Congratulations!\nTime: %02d:%02d" % [minutes, seconds]
-	try_again_button.text = "New Game"
-	continue_button.visible = false
+	name_input.text = "AAA"
+	name_input.grab_focus()
+	name_input.select_all()
 	game_over_overlay.visible = true
-	_save_record(elapsed_seconds)
 
-func _show_incorrect_cells() -> void:
-	for row in range(GRID_SIZE):
-		for col in range(GRID_SIZE):
-			if player_grid[row][col] != solution_grid[row][col]:
-				var btn = cell_buttons[row][col]
-				var style: StyleBoxFlat = btn.get_theme_stylebox("normal").duplicate()
-				style.bg_color = COLOR_INCORRECT
-				btn.add_theme_stylebox_override("normal", style)
+func _reset_check_button() -> void:
+	check_button.text = "Check My Solution"
+	_style_check_button(COLOR_CHECK)
 
-func _continue_editing() -> void:
+func _style_check_button(color: Color) -> void:
+	var style = StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(4)
+	style.set_content_margin_all(8)
+	check_button.add_theme_stylebox_override("normal", style)
+
+	var hover = StyleBoxFlat.new()
+	hover.bg_color = color.lightened(0.15)
+	hover.set_corner_radius_all(4)
+	hover.set_content_margin_all(8)
+	check_button.add_theme_stylebox_override("hover", hover)
+	check_button.add_theme_stylebox_override("pressed", hover.duplicate())
+
+# -- Save Record with Name --
+
+func _on_save_record() -> void:
+	var name_text = name_input.text.strip_edges().to_upper()
+	if name_text.length() == 0:
+		name_text = "AAA"
+	# Pad to 3 chars if shorter
+	while name_text.length() < 3:
+		name_text += "A"
+	# Truncate to 3
+	name_text = name_text.substr(0, 3)
+
+	_save_record(pending_record_time, name_text)
 	game_over_overlay.visible = false
-	game_active = true
-	for row in range(GRID_SIZE):
-		for col in range(GRID_SIZE):
-			if puzzle_grid[row][col] == 0:
-				var btn = cell_buttons[row][col]
-				_style_cell_button(btn, false, selected_cell == Vector2i(row, col))
-				_add_box_borders(btn, row, col)
+	new_game()
 
 func undo_move() -> void:
 	if not game_active:
@@ -384,13 +378,11 @@ func undo_move() -> void:
 	player_grid[row][col] = old_value
 
 	var btn = cell_buttons[row][col]
-	if old_value == 0:
-		btn.text = ""
-	else:
-		btn.text = str(old_value)
+	btn.text = "" if old_value == 0 else str(old_value)
 
 	_style_cell_button(btn, false, selected_cell == Vector2i(row, col))
 	_add_box_borders(btn, row, col)
+	_reset_check_button()
 
 # -- Records --
 
@@ -405,9 +397,10 @@ func _load_records() -> void:
 	else:
 		records = []
 
-func _save_record(time_seconds: float) -> void:
+func _save_record(time_seconds: float, player_name: String) -> void:
 	var difficulty_names = ["Easy", "Medium", "Hard"]
 	var record = {
+		"name": player_name,
 		"difficulty": difficulty_names[Settings.difficulty],
 		"time_seconds": time_seconds,
 		"date": Time.get_datetime_string_from_system(false, true)
@@ -429,7 +422,6 @@ func _update_records_display() -> void:
 		records_list.text = "No records yet. Complete a puzzle to set a time!"
 		return
 
-	# Group by difficulty and find best times
 	var by_difficulty = {"Easy": [], "Medium": [], "Hard": []}
 	for r in records:
 		if r["difficulty"] in by_difficulty:
@@ -442,16 +434,15 @@ func _update_records_display() -> void:
 		if diff_records.is_empty():
 			continue
 
-		# Sort by time (fastest first)
 		diff_records.sort_custom(func(a, b): return a["time_seconds"] < b["time_seconds"])
 
-		var best_time = diff_records[0]["time_seconds"]
-		var best_min = int(best_time) / 60
-		var best_sec = int(best_time) % 60
+		var best = diff_records[0]
+		var best_min = int(best["time_seconds"]) / 60
+		var best_sec = int(best["time_seconds"]) % 60
+		var best_name = best.get("name", "???")
 
-		text += "[b]%s[/b]  —  Best: %02d:%02d  (%d games)\n" % [diff, best_min, best_sec, diff_records.size()]
+		text += "[b]%s[/b]  —  Best: %s %02d:%02d  (%d games)\n" % [diff, best_name, best_min, best_sec, diff_records.size()]
 
-		# Show last 5 games for this difficulty (most recent first)
 		var recent = diff_records.duplicate()
 		recent.sort_custom(func(a, b): return a["date"] > b["date"])
 		var show_count = mini(recent.size(), 5)
@@ -459,13 +450,15 @@ func _update_records_display() -> void:
 			var r = recent[i]
 			var t_min = int(r["time_seconds"]) / 60
 			var t_sec = int(r["time_seconds"]) % 60
-			text += "  %02d:%02d  —  %s\n" % [t_min, t_sec, r["date"]]
+			var r_name = r.get("name", "???")
+			text += "  %s  %02d:%02d  —  %s\n" % [r_name, t_min, t_sec, r["date"]]
 		text += "\n"
 
 	records_list.text = text
 
 func _style_ui_buttons() -> void:
-	for btn in [new_game_button, records_button, try_again_button, continue_button, confirm_yes, confirm_no, close_records]:
+	var accent_buttons = [new_game_button, records_button, confirm_yes, confirm_no, close_records, save_button, new_game_button_2]
+	for btn in accent_buttons:
 		var style = StyleBoxFlat.new()
 		style.bg_color = COLOR_ACCENT
 		style.set_corner_radius_all(4)
@@ -481,3 +474,8 @@ func _style_ui_buttons() -> void:
 
 		btn.add_theme_color_override("font_color", Color.WHITE)
 		btn.focus_mode = Control.FOCUS_NONE
+
+	# Check button gets its own green style
+	_style_check_button(COLOR_CHECK)
+	check_button.add_theme_color_override("font_color", Color.WHITE)
+	check_button.focus_mode = Control.FOCUS_NONE
