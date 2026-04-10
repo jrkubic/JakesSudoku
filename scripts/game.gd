@@ -57,6 +57,84 @@ func _process(delta: float) -> void:
 		var seconds = int(elapsed_seconds) % 60
 		timer_label.text = "%02d:%02d" % [minutes, seconds]
 
+func _unhandled_input(event: InputEvent) -> void:
+	if not game_active:
+		return
+
+	if event is InputEventKey and event.pressed:
+		var key_event = event as InputEventKey
+
+		# Number keys 1-9
+		if key_event.keycode >= KEY_1 and key_event.keycode <= KEY_9:
+			var number = key_event.keycode - KEY_0
+			place_number(number)
+			get_viewport().set_input_as_handled()
+
+		# Numpad 1-9
+		elif key_event.keycode >= KEY_KP_1 and key_event.keycode <= KEY_KP_9:
+			var number = key_event.keycode - KEY_KP_0
+			place_number(number)
+			get_viewport().set_input_as_handled()
+
+		# Backspace/Delete — clear cell
+		elif key_event.keycode == KEY_BACKSPACE or key_event.keycode == KEY_DELETE:
+			_clear_selected_cell()
+			get_viewport().set_input_as_handled()
+
+		# Ctrl+Z — undo
+		elif key_event.keycode == KEY_Z and key_event.ctrl_pressed:
+			undo_move()
+			get_viewport().set_input_as_handled()
+
+		# Arrow keys — navigate
+		elif key_event.keycode == KEY_UP:
+			_move_selection(Vector2i(-1, 0))
+			get_viewport().set_input_as_handled()
+		elif key_event.keycode == KEY_DOWN:
+			_move_selection(Vector2i(1, 0))
+			get_viewport().set_input_as_handled()
+		elif key_event.keycode == KEY_LEFT:
+			_move_selection(Vector2i(0, -1))
+			get_viewport().set_input_as_handled()
+		elif key_event.keycode == KEY_RIGHT:
+			_move_selection(Vector2i(0, 1))
+			get_viewport().set_input_as_handled()
+
+func _move_selection(direction: Vector2i) -> void:
+	var new_pos: Vector2i
+	if selected_cell == Vector2i(-1, -1):
+		new_pos = Vector2i(0, 0)
+	else:
+		new_pos = selected_cell + direction
+
+	new_pos.x = clampi(new_pos.x, 0, GRID_SIZE - 1)
+	new_pos.y = clampi(new_pos.y, 0, GRID_SIZE - 1)
+
+	_on_cell_pressed(new_pos.x, new_pos.y)
+
+func _clear_selected_cell() -> void:
+	if selected_cell == Vector2i(-1, -1):
+		return
+	var row = selected_cell.x
+	var col = selected_cell.y
+	if puzzle_grid[row][col] != 0:
+		return  # Can't clear a given clue
+	if player_grid[row][col] == 0:
+		return  # Already empty
+
+	# Record as undo-able move
+	move_history.append({
+		"row": row,
+		"col": col,
+		"old_value": player_grid[row][col],
+		"new_value": 0
+	})
+
+	player_grid[row][col] = 0
+	var btn = cell_buttons[row][col]
+	btn.text = ""
+	_style_cell_button(btn, false, true)
+
 func _style_grid_panel() -> void:
 	var style = StyleBoxFlat.new()
 	style.bg_color = COLOR_GRID_PANEL
