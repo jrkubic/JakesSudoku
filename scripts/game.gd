@@ -219,9 +219,67 @@ func _on_difficulty_changed(index: int) -> void:
 	Settings.difficulty = index as Settings.Difficulty
 	new_game()
 
-# Placeholder stubs for next tasks
-func place_number(_number: int) -> void:
-	pass
+func place_number(number: int) -> void:
+	if not game_active:
+		return
+	if selected_cell == Vector2i(-1, -1):
+		return
+
+	var row = selected_cell.x
+	var col = selected_cell.y
+
+	# Can't overwrite given clues
+	if puzzle_grid[row][col] != 0:
+		return
+
+	var old_value = player_grid[row][col]
+	player_grid[row][col] = number
+
+	# Record move for undo
+	move_history.append({
+		"row": row,
+		"col": col,
+		"old_value": old_value,
+		"new_value": number
+	})
+
+	var btn = cell_buttons[row][col]
+	btn.text = str(number)
+
+	# Check correctness
+	if number == solution_grid[row][col]:
+		_flash_cell(btn, COLOR_CELL_CORRECT)
+		_check_win()
+	else:
+		_flash_cell(btn, COLOR_CELL_WRONG)
+		mistakes += 1
+		error_label.text = "Mistakes: %d/%d" % [mistakes, MAX_MISTAKES]
+		if mistakes >= MAX_MISTAKES:
+			_game_over()
+
+func _flash_cell(btn: Button, color: Color) -> void:
+	var style: StyleBoxFlat = btn.get_theme_stylebox("normal").duplicate()
+	style.bg_color = color
+	btn.add_theme_stylebox_override("normal", style)
+
+func _check_win() -> void:
+	for row in range(GRID_SIZE):
+		for col in range(GRID_SIZE):
+			if player_grid[row][col] != solution_grid[row][col]:
+				return
+	# Win!
+	game_active = false
+	var minutes = int(elapsed_seconds) / 60
+	var seconds = int(elapsed_seconds) % 60
+	game_over_message.text = "Congratulations!\nTime: %02d:%02d" % [minutes, seconds]
+	try_again_button.text = "New Game"
+	game_over_overlay.visible = true
+
+func _game_over() -> void:
+	game_active = false
+	game_over_message.text = "Game Over"
+	try_again_button.text = "Try Again"
+	game_over_overlay.visible = true
 
 func undo_move() -> void:
 	pass
