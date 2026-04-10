@@ -50,6 +50,13 @@ func _ready() -> void:
 	_connect_signals()
 	new_game()
 
+func _process(delta: float) -> void:
+	if game_active:
+		elapsed_seconds += delta
+		var minutes = int(elapsed_seconds) / 60
+		var seconds = int(elapsed_seconds) % 60
+		timer_label.text = "%02d:%02d" % [minutes, seconds]
+
 func _style_grid_panel() -> void:
 	var style = StyleBoxFlat.new()
 	style.bg_color = COLOR_GRID_PANEL
@@ -282,4 +289,23 @@ func _game_over() -> void:
 	game_over_overlay.visible = true
 
 func undo_move() -> void:
-	pass
+	if not game_active:
+		return
+	if move_history.is_empty():
+		return
+
+	var last_move = move_history.pop_back()
+	var row = last_move["row"]
+	var col = last_move["col"]
+	var old_value = last_move["old_value"]
+
+	player_grid[row][col] = old_value
+
+	var btn = cell_buttons[row][col]
+	if old_value == 0:
+		btn.text = ""
+	else:
+		btn.text = str(old_value)
+
+	# Reset cell styling back to normal
+	_style_cell_button(btn, false, selected_cell == Vector2i(row, col))
