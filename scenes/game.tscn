@@ -1,0 +1,13 @@
+[gd_scene format=3 uid="uid://1salsw0qhpnx"]
+
+[ext_resource type="Script" uid="uid://cuxtdh8ju7t2i" path="res://scripts/settings.gd" id="2_yqjtg"]
+
+[node name="Game" type="Node2D" unique_id=2005366953]
+
+[node name="GridContainer" type="GridContainer" parent="." unique_id=1261079356]
+offset_left = 12.0
+offset_top = 11.0
+offset_right = 697.0
+offset_bottom = 552.0
+columns = 9
+script = ExtResource("2_yqjtg")
